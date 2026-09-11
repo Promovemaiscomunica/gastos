@@ -1,0 +1,65 @@
+{
+  "name": "gastos",
+  "version": "1.0.0",
+  "description": "Controle de gastos pessoal, local e sem nuvem: extratos pelo Pluggy ou OFX/CSV, orçamento, projeção, metas e carteira.",
+  "license": "MIT",
+  "author": "Matheus Bruggemann Vieira",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/MatheusBVieira/gastos.git"
+  },
+  "homepage": "https://github.com/MatheusBVieira/gastos#readme",
+  "bugs": {
+    "url": "https://github.com/MatheusBVieira/gastos/issues"
+  },
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "concurrently -n api,web -c cyan,magenta \"npm:dev:api\" \"npm:dev:web\"",
+    "dev:api": "tsx watch server/index.ts",
+    "dev:web": "vite",
+    "build": "vite build",
+    "start": "npm run build && cross-env NODE_ENV=production tsx server/index.ts",
+    "seed": "tsx server/seed.ts",
+    "typecheck": "tsc --noEmit",
+    "desktop:icone": "node electron/icone.mjs",
+    "desktop:montar": "node electron/build.mjs",
+    "desktop:testar": "node electron/build.mjs && electron-builder --win dir",
+    "desktop:instalador": "node electron/build.mjs && electron-builder --win nsis",
+    "test": "tsx scripts/teste-rotas.mts && tsx scripts/teste-parcelas.mts && tsx scripts/teste-saque.mts && node scripts/teste-perfil.mjs",
+    "demo": "tsx scripts/demo.mts && cross-env DB_PATH=./data/demo.db npm run dev",
+    "prints": "node scripts/prints.mjs",
+    "desktop:publicar": "node electron/build.mjs && electron-builder --win nsis --publish always"
+  },
+  "dependencies": {
+    "@fastify/static": "^10.1.3",
+    "better-sqlite3": "13.0.3",
+    "dotenv": "^16.4.7",
+    "electron-updater": "^6.8.9",
+    "fastify": "^5.2.1",
+    "lucide-react": "^1.40.0",
+    "pluggy-js": "^0.19.3",
+    "react-pluggy-connect": "^2.12.0",
+    "zod": "^3.24.1"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "^4.0.0",
+    "@types/better-sqlite3": "^7.6.12",
+    "@types/node": "^22.10.7",
+    "@types/react": "^19.0.7",
+    "@types/react-dom": "^19.0.3",
+    "@vitejs/plugin-react": "^4.3.4",
+    "concurrently": "^9.1.2",
+    "cross-env": "^7.0.3",
+    "electron": "44.3.0",
+    "electron-builder": "26.15.3",
+    "esbuild": "0.28.2",
+    "playwright": "^1.63.0",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0",
+    "tailwindcss": "^4.0.0",
+    "tsx": "^4.19.2",
+    "typescript": "^5.7.3",
+    "vite": "^6.0.7"
+  }
+}

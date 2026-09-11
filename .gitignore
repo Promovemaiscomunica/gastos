@@ -1,0 +1,27 @@
+node_modules/
+dist/
+# O banco e tudo o que o app gera em data/: lançamento nenhum entra no git.
+data/
+.env
+*.local
+*.log
+
+# App desktop: pasta montada pelo electron/build.mjs e os instaladores gerados.
+electron/app/
+release/
+release-update/
+
+# Arquivos pessoais que moram na pasta do projeto mas ficam fora do repositório.
+ROADMAP.md
+*.xlsx
+design/
+design-system/
+scripts/local/
+.claude/
+.github/instructions/
+.github/prompts/
+.github/skills/
+
+# Sistema
+.DS_Store
+Thumbs.db

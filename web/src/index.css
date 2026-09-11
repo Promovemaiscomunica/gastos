@@ -1,0 +1,171 @@
+@import "tailwindcss";
+
+/*
+ * Direção A — o painel como terminal financeiro.
+ *
+ * Três regras que explicam quase todas as escolhas abaixo:
+ *
+ *   1. Separação por LINHA, não por espaço. Cartão flutuante gasta pixel para
+ *      dizer "isto é um bloco"; uma linha de 1px diz o mesmo e devolve o
+ *      espaço para os números.
+ *   2. Densidade alta. O painel inteiro cabe numa tela: quem lê finanças
+ *      compara, e comparar exige ver junto.
+ *   3. Cor com significado. Verde é entrada, rosa é saída, âmbar é aviso.
+ *      Nada é colorido por decoração.
+ *
+ * A cor de identidade é o VERDE — é ele que marca a aba ativa e o que entrou.
+ * A paleta escura é a original do mock; a clara é a contraparte coerente dela,
+ * não uma inversão automática.
+ */
+
+@theme {
+  /* Semântica de fluxo de dinheiro */
+  --color-income: #2b8a3e;
+  --color-income-soft: #e3f7e8;
+  --color-expense: #c2255c;
+  --color-expense-soft: #fdeaf1;
+  --color-savings: #1971c2;
+  --color-savings-soft: #e4f0fb;
+  --color-warn: #d9730d;
+  --color-warn-soft: #fdf1e3;
+
+  /* Acento: a aba ativa, o foco, o que está selecionado. */
+  --color-accent: #2b8a3e;
+  --color-accent-ink: #ffffff;
+
+  /* Superfícies e texto */
+  --color-canvas: #f4f6f8;
+  --color-head: #101720;
+  /* Texto sobre a faixa escura do topo. A faixa e escura nos dois temas, entao
+     o texto tambem nao muda -- no claro, --color-ink e a cor da propria faixa. */
+  --color-head-ink: #f1f3f5;
+  --color-surface: #ffffff;
+  --color-surface-2: #eef1f5;
+  --color-line: #e2e7ee;
+  --color-line-strong: #cbd3de;
+  --color-ink: #101720;
+  --color-ink-2: #4a5566;
+  --color-ink-3: #8a94a4;
+
+  /* O que ainda não tem categoria. Precisa aparecer sem competir com as
+     categorias de verdade — e "mais fraco" é um hex diferente em cada tema:
+     sobre branco o fraco é claro, sobre preto é escuro. */
+  --color-untracked: #adb5bd;
+
+  /* Tipografia do mock: IBM Plex. Sans para ler, Mono para número. */
+  --font-sans: 'IBM Plex Sans', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-mono: 'IBM Plex Mono', ui-monospace, 'Cascadia Code', Consolas, monospace;
+
+  /* Sem canto, sem sombra: a separação é a linha. */
+  --radius-card: 0px;
+  --radius-control: 3px;
+  --shadow-card: none;
+  --shadow-pop: 0 16px 40px -12px rgb(0 0 0 / 0.45);
+
+  /* Altura da barra superior, usada também pelo grid da página. */
+  --head-h: 46px;
+
+  /*
+   * A medida do app. Uma só, para a barra e para todas as páginas — telas com
+   * larguras diferentes fazem parecer que são dois aplicativos. Num monitor
+   * 21:9 sem teto, a lista de categorias vira uma barra de dois mil pixels
+   * para dizer "32%". Se quiser mais largo, é este número.
+   */
+  --app-max: 1800px;
+}
+
+/* Tema escuro: a paleta original do mock. */
+html.dark {
+  color-scheme: dark;
+
+  --color-canvas: #0a0e14;
+  --color-head: #0d1219;
+  --color-surface: #0d1219;
+  --color-surface-2: #101a26;
+  --color-line: #1c2430;
+  --color-line-strong: #24303f;
+  --color-ink: #f1f3f5;
+  --color-ink-2: #a8b3c4;
+  --color-ink-3: #6b7688;
+  --color-untracked: #4a5259;
+
+  --color-income: #51cf66;
+  --color-income-soft: #10251a;
+  --color-expense: #ff6b8a;
+  --color-expense-soft: #2a0f1a;
+  --color-savings: #4dabf7;
+  --color-savings-soft: #0d1f33;
+  --color-warn: #ffa94d;
+  --color-warn-soft: #1a1208;
+
+  --color-accent: #51cf66;
+  --color-accent-ink: #0a0e14;
+
+  --shadow-pop: 0 16px 40px -12px rgb(0 0 0 / 0.7);
+}
+
+:root {
+  color-scheme: light;
+}
+
+body {
+  background: var(--color-canvas);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Números em fonte monoespaçada: colunas alinham e o valor não "dança"
+   ao atualizar. É o que dá a leitura de terminal financeiro. */
+.mono {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.01em;
+}
+
+.tnum {
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: 'tnum';
+}
+
+/* Rótulo de seção: caixa alta, pequeno, espaçado. Aparece dezenas de vezes. */
+.eyebrow {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: var(--color-ink-3);
+}
+
+/* Foco visível e consistente em tudo que é operável pelo teclado. */
+:where(button, a, input, select, textarea, [tabindex]):focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 1px;
+}
+
+/* Respeita quem pediu menos movimento no sistema. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* Scrollbar discreta, coerente com o tema */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-line-strong) transparent;
+}
+
+::-webkit-scrollbar {
+  width: 9px;
+  height: 9px;
+}
+::-webkit-scrollbar-thumb {
+  background: var(--color-line-strong);
+  border: 2px solid transparent;
+  background-clip: content-box;
+}

@@ -1,0 +1,42 @@
+name: Release
+
+# Uma tag v1.2.3 gera o instalador do Windows e o sobe como RASCUNHO de
+# release. Os apps instalados só enxergam a versão nova depois que você
+# publica o rascunho — é a hora de instalar e conferir antes de todo mundo
+# receber.
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    env:
+      PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+
+      - name: A tag bate com o package.json
+        shell: bash
+        run: |
+          tag="${GITHUB_REF_NAME#v}"
+          pkg="$(node -p "require('./package.json').version")"
+          if [ "$tag" != "$pkg" ]; then
+            echo "A tag diz $tag e o package.json diz $pkg. Rode npm version antes de criar a tag."
+            exit 1
+          fi
+
+      - name: Instalador e publicação
+        run: npm run desktop:publicar
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

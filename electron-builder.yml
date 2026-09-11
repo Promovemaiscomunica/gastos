@@ -1,0 +1,44 @@
+# Instalador do Gastos para Windows.
+#
+# A pasta empacotada é `electron/app`, montada por `electron/build.mjs` — nunca
+# a raiz do projeto. É o que garante que o `.env` e o `data/` com o seu banco
+# fiquem de fora.
+
+appId: com.gastos.app
+productName: Gastos
+electronVersion: 44.3.0
+
+directories:
+  app: electron/app
+  output: release
+  buildResources: electron/build
+
+# O better-sqlite3 é nativo: recompilado para o Electron no empacotamento, e
+# o .node fica fora do asar, que é onde o Windows consegue carregá-lo.
+npmRebuild: true
+asar: true
+asarUnpack:
+  - "node_modules/better-sqlite3/**"
+
+win:
+  target: nsis
+  icon: electron/build/icon.png
+
+nsis:
+  # Um clique, por usuário, sem pedir administrador: é o instalador que dá para
+  # mandar por WhatsApp sem virar tutorial.
+  oneClick: true
+  perMachine: false
+  # Desinstalar não apaga o banco em %APPDATA%\Gastos. Reinstalar devolve tudo.
+  deleteAppDataOnUninstall: false
+  shortcutName: Gastos
+  artifactName: Gastos-Setup-${version}.${ext}
+
+# Atualização automática. O electron-builder sobe instalador, latest.yml e
+# blockmap para os Releases do GitHub, e o app instalado confere o latest.yml.
+# Sobe como rascunho: ninguém recebe nada antes de você publicar a release.
+publish:
+  provider: github
+  owner: MatheusBVieira
+  repo: gastos
+  releaseType: draft

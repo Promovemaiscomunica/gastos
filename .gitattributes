@@ -1,0 +1,7 @@
+# Todo texto entra no repositório com LF, venha de Windows ou não.
+* text=auto eol=lf
+
+*.png binary
+*.ico binary
+*.db binary
+*.exe binary
