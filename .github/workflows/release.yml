@@ -36,7 +36,19 @@ jobs:
             exit 1
           fi
 
-      - name: Instalador e publicação
-        run: npm run desktop:publicar
+      # O electron-builder só monta; quem cria a release é o gh, de uma vez, com
+      # os três arquivos. Deixando o electron-builder publicar, os uploads em
+      # paralelo criavam um rascunho para cada arquivo.
+      - name: Instalador
+        run: node electron/build.mjs && npx electron-builder --win nsis --publish never
+
+      - name: Rascunho da release
+        shell: bash
+        run: |
+          versao="${GITHUB_REF_NAME#v}"
+          gh release create "$GITHUB_REF_NAME" --draft --title "Gastos $versao" --generate-notes \
+            "release/Gastos-Setup-$versao.exe" \
+            "release/Gastos-Setup-$versao.exe.blockmap" \
+            release/latest.yml
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

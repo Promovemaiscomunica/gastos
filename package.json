@@ -28,8 +28,7 @@
     "desktop:instalador": "node electron/build.mjs && electron-builder --win nsis",
     "test": "tsx scripts/teste-rotas.mts && tsx scripts/teste-parcelas.mts && tsx scripts/teste-saque.mts && node scripts/teste-perfil.mjs",
     "demo": "tsx scripts/demo.mts && cross-env DB_PATH=./data/demo.db npm run dev",
-    "prints": "node scripts/prints.mjs",
-    "desktop:publicar": "node electron/build.mjs && electron-builder --win nsis --publish always"
+    "prints": "node scripts/prints.mjs"
   },
   "dependencies": {
     "@fastify/static": "^10.1.3",
