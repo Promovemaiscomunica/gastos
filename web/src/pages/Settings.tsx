@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { PluggyConnect } from 'react-pluggy-connect';
 import {
   api, BRL, formatDate,
-  type Account, type BillPaymentSuggestion, type Labor,
+  type Account, type AppSettings, type BillPaymentSuggestion, type Labor, type OnClose,
   type VacationBalance, type VacationPeriod, type Profile, type WorkRegime, fileToBase64,
 } from '../api.ts';
 import { Button, Card, Empty, ErrorBox, Field, Input, Select, Spinner } from '../components/ui.tsx';
@@ -171,8 +171,81 @@ export default function Settings() {
         <TrabalhoCard onError={setError} onToast={setToast} />
       )}
 
+      <AppCard onError={setError} />
+
       <BackupCard onError={setError} onToast={setToast} />
     </div>
+  );
+}
+
+/**
+ * Abrir com o Windows e o que o X faz. Só existe no app instalado: no
+ * `npm run dev` não há janela, e o quadro nem aparece. Cada mudança vale na
+ * hora, sem botão de salvar.
+ */
+function AppCard({ onError }: { onError: (msg: string) => void }) {
+  const [opcoes, setOpcoes] = useState<AppSettings | null>(null);
+
+  useEffect(() => {
+    api.appSettings().then(setOpcoes).catch(() => {});
+  }, []);
+
+  async function mudar(mudanca: Partial<Pick<AppSettings, 'openAtLogin' | 'startMinimized' | 'onClose'>>) {
+    const antes = opcoes;
+    setOpcoes((o) => (o ? { ...o, ...mudanca } : o));
+    try {
+      setOpcoes(await api.updateAppSettings(mudanca));
+    } catch (e) {
+      setOpcoes(antes);
+      onError(e instanceof Error ? e.message : String(e));
+    }
+  }
+
+  if (!opcoes?.desktop) return null;
+
+  return (
+    <Card title="Aplicativo">
+      <div className="space-y-4">
+        <div className="space-y-2.5">
+          <label className="flex cursor-pointer items-center gap-2.5 text-sm text-ink-2">
+            <input
+              type="checkbox"
+              checked={!!opcoes.openAtLogin}
+              onChange={(e) => mudar({ openAtLogin: e.target.checked })}
+              className="size-4 accent-accent"
+            />
+            Abrir o Gastos quando o Windows iniciar
+          </label>
+          {opcoes.openAtLogin && (
+            <label className="ml-6.5 flex cursor-pointer items-center gap-2.5 text-sm text-ink-2">
+              <input
+                type="checkbox"
+                checked={!!opcoes.startMinimized}
+                onChange={(e) => mudar({ startMinimized: e.target.checked })}
+                className="size-4 accent-accent"
+              />
+              Já abrir minimizado na bandeja, sem mostrar a janela
+            </label>
+          )}
+        </div>
+        <div className="max-w-sm">
+          <Field
+            label="Ao clicar no X da janela"
+            hint="Na bandeja o app continua aberto, com o ícone perto do relógio. Para sair, clique nele com o botão direito."
+          >
+            <Select
+              value={opcoes.onClose ?? 'ask'}
+              onChange={(v) => mudar({ onClose: v as OnClose })}
+              ariaLabel="Ao clicar no X da janela"
+            >
+              <option value="ask">Perguntar o que fazer</option>
+              <option value="tray">Minimizar na bandeja</option>
+              <option value="quit">Fechar o app</option>
+            </Select>
+          </Field>
+        </div>
+      </div>
+    </Card>
   );
 }
 

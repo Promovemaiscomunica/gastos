@@ -7,6 +7,7 @@
  *   server.mjs    o servidor inteiro num arquivo, minificado — sem os
  *                 comentários do código
  *   schema.sql    o único arquivo que o servidor lê em tempo de execução
+ *   icone.png     o ícone da bandeja, perto do relógio
  *   web/          o front, saído do `vite build`
  *   package.json  com as dependências que o servidor importa de verdade
  *   node_modules/ só essas dependências — o `better-sqlite3` é recompilado
@@ -81,6 +82,8 @@ console.log('  dependências do app:', Object.keys(dependencias).join(', '));
 
 cpSync(resolve(raiz, 'server/schema.sql'), resolve(saida, 'schema.sql'));
 cpSync(resolve(here, 'main.mjs'), resolve(saida, 'main.mjs'));
+// O ícone da bandeja: o .exe já carrega o dele, mas a bandeja pede uma imagem.
+cpSync(resolve(here, 'build/icon.png'), resolve(saida, 'icone.png'));
 
 writeFileSync(
   resolve(saida, 'package.json'),

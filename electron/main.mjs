@@ -13,11 +13,14 @@
  *   4. Confere se há versão nova nos Releases do GitHub e a baixa em segundo
  *      plano (ver `atualizacoes`).
  *
+ * O X da janela pode esconder o app na bandeja em vez de fechá-lo, e o app pode
+ * abrir com o Windows (ver `preferencias` e `prepararFechamento`).
+ *
  * O banco mora em %APPDATA%\Gastos\gastos.db. O `.env` do projeto nunca é
  * lido aqui: o servidor só procura um `gastos.env` opcional na mesma pasta do
  * banco, e cada pessoa digita a própria credencial do Pluggy no app.
  */
-import { app, BrowserWindow, dialog, safeStorage, session, shell } from 'electron';
+import { app, BrowserWindow, dialog, Menu, nativeImage, safeStorage, screen, session, shell, Tray } from 'electron';
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { randomBytes } from 'node:crypto';
@@ -27,19 +30,167 @@ import updater from 'electron-updater';
 
 const here = dirname(fileURLToPath(import.meta.url));
 
-// Uma instância só: duas subiriam dois servidores sobre o mesmo banco.
-if (!app.requestSingleInstanceLock()) app.quit();
+// Uma instância só: duas subiriam dois servidores sobre o mesmo banco. A
+// segunda sai na hora — `app.quit()` aqui não impede o `iniciar` de rodar — e
+// a primeira mostra a janela (ver `second-instance`).
+const primeira = app.requestSingleInstanceLock();
+if (!primeira) app.exit(0);
 
 /** @type {BrowserWindow | null} */
 let janela = null;
+/** @type {Tray | null} */
+let bandeja = null;
+// Vira true quando o app vai mesmo fechar: aí o X não pergunta nem esconde.
+let saindo = false;
 
-app.on('second-instance', () => {
-  if (!janela) return;
-  if (janela.isMinimized()) janela.restore();
-  janela.focus();
+// Abrir o Gastos de novo com ele escondido na bandeja traz a janela de volta.
+app.on('second-instance', () => mostrarJanela());
+
+app.on('before-quit', () => {
+  saindo = true;
 });
 
 app.on('window-all-closed', () => app.quit());
+
+function mostrarJanela() {
+  if (!janela) return;
+  if (janela.isMinimized()) janela.restore();
+  janela.show();
+  janela.focus();
+}
+
+function sair() {
+  saindo = true;
+  app.quit();
+}
+
+// O Windows abre o app com esta marca no login: é como ele sabe que não foi você.
+const MARCA_LOGIN = '--ao-ligar';
+
+/**
+ * Preferências da janela, que valem para este computador e não para os dados:
+ * ficam num arquivo ao lado do banco, e não dentro dele — restaurar um backup
+ * não muda o que o X faz. Abrir com o Windows não mora aqui: quem sabe é o
+ * registro do Windows, e é lá que se pergunta.
+ */
+function preferencias(dados) {
+  const arquivo = join(dados, 'preferencias.json');
+  /** @type {{ onClose: 'ask' | 'tray' | 'quit', startMinimized: boolean, trayHintShown: boolean }} */
+  let atual = { onClose: 'ask', startMinimized: true, trayHintShown: false };
+  try {
+    atual = { ...atual, ...JSON.parse(readFileSync(arquivo, 'utf8')) };
+  } catch {
+    // Primeira vez, ou arquivo estragado: valem os padrões.
+  }
+  const loginItem = { args: [MARCA_LOGIN] };
+
+  const gravar = (mudanca) => {
+    atual = { ...atual, ...mudanca };
+    writeFileSync(arquivo, JSON.stringify(atual, null, 2));
+  };
+  /** O que a tela de Contas mostra e muda (/api/app/settings). */
+  const paraTela = () => ({
+    openAtLogin: app.getLoginItemSettings(loginItem).openAtLogin,
+    startMinimized: atual.startMinimized,
+    onClose: atual.onClose,
+  });
+
+  return {
+    get valores() {
+      return atual;
+    },
+    gravar,
+    paraTela,
+    daTela({ openAtLogin, startMinimized, onClose }) {
+      if (typeof openAtLogin === 'boolean') app.setLoginItemSettings({ ...loginItem, openAtLogin });
+      const mudanca = {};
+      if (typeof startMinimized === 'boolean') mudanca.startMinimized = startMinimized;
+      if (['ask', 'tray', 'quit'].includes(onClose)) mudanca.onClose = onClose;
+      if (Object.keys(mudanca).length) gravar(mudanca);
+      return paraTela();
+    },
+  };
+}
+
+/**
+ * O ícone perto do relógio. O Windows desenha o ícone da bandeja pequeno (16 px
+ * em 100% de escala), e reduzir o PNG de 512 px aqui fica bem mais nítido do
+ * que deixar ele encolher sozinho.
+ */
+function criarBandeja() {
+  if (bandeja) return bandeja;
+  const lado = Math.round(16 * screen.getPrimaryDisplay().scaleFactor);
+  const icone = nativeImage.createFromPath(join(here, 'icone.png')).resize({ width: lado, height: lado, quality: 'best' });
+  bandeja = new Tray(icone);
+  bandeja.setToolTip('Gastos');
+  bandeja.setContextMenu(
+    Menu.buildFromTemplate([
+      { label: 'Abrir o Gastos', click: mostrarJanela },
+      { type: 'separator' },
+      { label: 'Sair', click: sair },
+    ]),
+  );
+  bandeja.on('click', mostrarJanela);
+  return bandeja;
+}
+
+function esconderNaBandeja(prefs) {
+  criarBandeja();
+  janela?.hide();
+  // Na primeira vez o app some da barra de tarefas: vale dizer onde ele foi parar.
+  if (!prefs.valores.trayHintShown) {
+    bandeja?.displayBalloon({
+      iconType: 'info',
+      title: 'O Gastos continua aberto',
+      content: 'Ele fica aqui, perto do relógio. Clique no ícone para voltar, ou com o botão direito para sair.',
+    });
+    prefs.gravar({ trayHintShown: true });
+  }
+}
+
+/**
+ * O X da janela principal: fecha, esconde na bandeja ou pergunta, conforme a
+ * preferência. Fechar pelo menu da bandeja, pela atualização ou pelo desligar
+ * do Windows passa direto — `saindo` já vem true.
+ */
+function prepararFechamento(prefs) {
+  let perguntando = false;
+  const fimDeSessao = () => {
+    saindo = true;
+  };
+  janela?.on('query-session-end', fimDeSessao);
+  janela?.on('session-end', fimDeSessao);
+
+  janela?.on('close', async (evento) => {
+    if (saindo) return;
+    evento.preventDefault();
+    const { onClose } = prefs.valores;
+    if (onClose === 'quit') return sair();
+    if (onClose === 'tray') return esconderNaBandeja(prefs);
+    if (perguntando || !janela) return;
+
+    perguntando = true;
+    try {
+      const { response, checkboxChecked } = await dialog.showMessageBox(janela, {
+        type: 'question',
+        title: 'Fechar o Gastos',
+        message: 'Quer fechar o Gastos ou deixar ele minimizado na bandeja?',
+        detail: 'Na bandeja ele continua aberto, com o ícone perto do relógio. Dá para mudar isto depois em Contas → Aplicativo.',
+        buttons: ['Minimizar na bandeja', 'Fechar', 'Cancelar'],
+        defaultId: 0,
+        cancelId: 2,
+        checkboxLabel: 'Não perguntar de novo',
+        noLink: true,
+      });
+      if (response === 2) return;
+      if (checkboxChecked) prefs.gravar({ onClose: response === 0 ? 'tray' : 'quit' });
+      if (response === 0) esconderNaBandeja(prefs);
+      else sair();
+    } finally {
+      perguntando = false;
+    }
+  });
+}
 
 /** Uma porta livre em 127.0.0.1, escolhida pelo sistema. */
 function portaLivre() {
@@ -175,9 +326,11 @@ async function iniciar() {
   // servidor desligado: o app reinicia e a troca acontece na abertura.
   // O servidor lê daqui a versão e o estado da atualização (/api/app/update).
   const atualizacao = { status: 'idle', version: null, progress: 0, error: null };
+  const prefs = preferencias(dados);
   globalThis.__gastosDesktop = {
     version: app.getVersion(),
     update: atualizacao,
+    settings: { get: prefs.paraTela, set: prefs.daTela },
     installUpdate: () => updater.autoUpdater.quitAndInstall(true, true),
     relaunch: () => {
       app.relaunch();
@@ -205,7 +358,10 @@ async function iniciar() {
     show: false,
     webPreferences: { contextIsolation: true, sandbox: true, nodeIntegration: false },
   });
-  janela.once('ready-to-show', () => janela?.show());
+  // Aberto pelo Windows no login, o app pode nascer só com o ícone na bandeja.
+  const escondido = process.argv.includes(MARCA_LOGIN) && prefs.valores.startMinimized;
+  janela.once('ready-to-show', () => (escondido ? criarBandeja() : janela?.show()));
+  prepararFechamento(prefs);
 
   janela.webContents.setWindowOpenHandler(({ url, referrer }) => {
     // Link do próprio app em janela nova (a Ajuda aberta ao lado das boas-vindas):
@@ -237,13 +393,15 @@ async function iniciar() {
   if (app.isPackaged) atualizacoes(atualizacao);
 }
 
-app
-  .whenReady()
-  .then(iniciar)
-  .catch((erro) => {
-    dialog.showErrorBox(
-      'O Gastos não conseguiu abrir',
-      `${erro instanceof Error ? erro.message : String(erro)}\n\nSe continuar, apague a pasta %APPDATA%\\Gastos só depois de fazer backup.`,
-    );
-    app.exit(1);
-  });
+if (primeira) {
+  app
+    .whenReady()
+    .then(iniciar)
+    .catch((erro) => {
+      dialog.showErrorBox(
+        'O Gastos não conseguiu abrir',
+        `${erro instanceof Error ? erro.message : String(erro)}\n\nSe continuar, apague a pasta %APPDATA%\\Gastos só depois de fazer backup.`,
+      );
+      app.exit(1);
+    });
+}

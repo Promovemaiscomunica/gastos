@@ -681,6 +681,18 @@ export interface AppUpdate {
   error?: string | null;
 }
 
+/** O que o X da janela faz: pergunta, esconde na bandeja ou fecha o app. */
+export type OnClose = 'ask' | 'tray' | 'quit';
+
+/** Opcoes da janela do app instalado. Fora do Electron, desktop e false. */
+export interface AppSettings {
+  desktop: boolean;
+  openAtLogin?: boolean;
+  /** Aberto pelo Windows no login, ja nasce escondido na bandeja. */
+  startMinimized?: boolean;
+  onClose?: OnClose;
+}
+
 export interface Status {
   institutions: number;
   accounts: number;
@@ -828,6 +840,9 @@ export const api = {
   dismissChecklist: () => request<{ ok: boolean }>('/checklist/dismiss', { method: 'POST' }),
   appUpdate: () => request<AppUpdate>('/app/update'),
   installAppUpdate: () => request<{ ok: boolean }>('/app/update/install', { method: 'POST' }),
+  appSettings: () => request<AppSettings>('/app/settings'),
+  updateAppSettings: (body: Partial<Pick<AppSettings, 'openAtLogin' | 'startMinimized' | 'onClose'>>) =>
+    request<AppSettings>('/app/settings', { method: 'PUT', body: JSON.stringify(body) }),
   updateLabor: (body: Record<string, unknown>) =>
     request<Labor>('/labor', { method: 'PATCH', body: JSON.stringify(body) }),
   createGoal: (body: Record<string, unknown>) =>

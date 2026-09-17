@@ -1287,9 +1287,22 @@ interface DesktopUpdate {
   error: string | null;
 }
 
+const ON_CLOSE = ['ask', 'tray', 'quit'] as const;
+
+interface DesktopSettings {
+  openAtLogin: boolean;
+  startMinimized: boolean;
+  onClose: (typeof ON_CLOSE)[number];
+}
+
 function desktopShell() {
   return (globalThis as {
-    __gastosDesktop?: { version?: string; update?: DesktopUpdate; installUpdate?: () => void };
+    __gastosDesktop?: {
+      version?: string;
+      update?: DesktopUpdate;
+      installUpdate?: () => void;
+      settings?: { get(): DesktopSettings; set(patch: Partial<DesktopSettings>): DesktopSettings };
+    };
   }).__gastosDesktop;
 }
 
@@ -1311,6 +1324,30 @@ app.post('/api/app/update/install', async (_req, reply) => {
   // Responde antes de fechar: o app reabre ja na versao nova.
   setTimeout(() => d.installUpdate?.(), 300);
   return { ok: true };
+});
+
+/**
+ * Opcoes da janela do app instalado: abrir com o Windows (e se ja abre
+ * escondido na bandeja) e o que o X faz. Quem guarda e o processo do Electron;
+ * no modo de desenvolvimento nao ha janela, e nada a configurar.
+ */
+app.get('/api/app/settings', async () => {
+  const d = desktopShell();
+  if (!d?.settings) return { desktop: false };
+  return { desktop: true, ...d.settings.get() };
+});
+
+app.put('/api/app/settings', async (req, reply) => {
+  const d = desktopShell();
+  if (!d?.settings) return reply.code(409).send({ error: 'Essas opções só existem no app instalado.' });
+  const body = z
+    .object({
+      openAtLogin: z.boolean().optional(),
+      startMinimized: z.boolean().optional(),
+      onClose: z.enum(ON_CLOSE).optional(),
+    })
+    .parse(req.body);
+  return { desktop: true, ...d.settings.set(body) };
 });
 
 /* --- Perfil e primeiros passos ----------------------------------------------- */

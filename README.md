@@ -61,6 +61,10 @@ Sem nuvem, sem conta, sem assinatura. Seus dados ficam num arquivo no seu PC.
 e mostra **Atualizar** no topo — ou instala quando você fechar. Antes de abrir uma
 versão nova, guarda uma cópia do banco em `%APPDATA%\Gastos\backups`.
 
+**Bandeja e início com o Windows.** Em **Contas → Aplicativo** dá para abrir o
+Gastos junto com o Windows (já minimizado, se quiser) e escolher o que o X da
+janela faz: perguntar, minimizar na bandeja, perto do relógio, ou fechar o app.
+
 Os dados ficam em `%APPDATA%\Gastos`. Desinstalar não apaga essa pasta.
 
 ## Seus dados
