@@ -1,6 +1,6 @@
 {
   "name": "gastos",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Controle de gastos pessoal, local e sem nuvem: extratos pelo Pluggy ou OFX/CSV, orçamento, projeção, metas e carteira.",
   "license": "MIT",
   "author": "Matheus Bruggemann Vieira",
