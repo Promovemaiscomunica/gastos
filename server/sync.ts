@@ -10,7 +10,13 @@ import * as pluggy from './pluggy.ts';
 import { ingest, type IncomingTransaction } from './ingest.ts';
 import { resolveIofCategories, repairInstallmentGroups } from './categorize.ts';
 import { inheritInstallmentGroup } from './queries.ts';
-import { reclassifyInternal, matchTransferPairs, matchCreditPixTransfers, matchBillPayments } from './internal.ts';
+import {
+  reclassifyInternal,
+  matchTransferPairs,
+  matchCardPayments,
+  matchCreditPixTransfers,
+  matchBillPayments,
+} from './internal.ts';
 import { recordDailySnapshot, backfillCaixinhaSnapshots } from './snapshots.ts';
 import { recordProjection } from './accuracy.ts';
 import { project } from './projection.ts';
@@ -378,6 +384,9 @@ export async function syncAll(opts: { from?: string; refresh?: boolean } = {}): 
     // precisa de todas as contas ja carregadas para achar os dois lados.
     reclassifyInternal();
     matchTransferPairs();
+    // Fatura paga com conta do app: o crédito no cartão não é receita e o
+    // débito na conta não é gasto novo -- as compras já contaram uma a uma.
+    matchCardPayments();
     // Pix pago no crédito: some a saída da conta, porque o gasto real é a
     // cobrança do cartão (valor + taxa), não o Pix que a conta só repassou.
     matchCreditPixTransfers();

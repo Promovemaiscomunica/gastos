@@ -63,6 +63,24 @@ export function ownerKey(ownerName: string | null): string | null {
   return `${parts[0]} ${parts[1]}`;
 }
 
+/**
+ * O titular do jeito que o Itaú escreve num Pix, que muda com a época:
+ * iniciais + último sobrenome ("F B C SOUZA") ou só as iniciais, às vezes
+ * colado na data ("PIX RECEBIDO F B C S18/09").
+ *
+ * Nenhuma das duas formas traz as duas primeiras palavras do nome, então
+ * `ownerKey` não pega, e o Pix que você manda para si mesma entrava como
+ * cliente pagando. Só para nome com três partes ou mais: com uma inicial e o
+ * sobrenome ("F SOUZA"), qualquer parente casaria.
+ */
+export function ownerAbbreviations(ownerName: string | null): string[] {
+  if (!ownerName) return [];
+  const parts = normalize(ownerName).split(' ').filter((p) => p.length > 1);
+  if (parts.length < 3) return [];
+  const initials = parts.map((p) => p[0]);
+  return [[...initials.slice(0, -1), parts[parts.length - 1]].join(' '), initials.join(' ')];
+}
+
 export function isInternal(description: string, ownerName: string | null): boolean {
   const text = normalize(description);
   if (INTERNAL_KEYWORDS.test(text)) return true;
@@ -70,6 +88,9 @@ export function isInternal(description: string, ownerName: string | null): boole
 
   const key = ownerKey(ownerName);
   if (key && TRANSFER_KEYWORDS.test(text) && text.includes(key)) return true;
+  if (TRANSFER_KEYWORDS.test(text) && ownerAbbreviations(ownerName).some((a) => text.includes(a))) {
+    return true;
+  }
 
   if (PAYMENT_KEYWORDS.test(text) && BANK_ENTITIES.test(text)) return true;
 
@@ -236,6 +257,80 @@ export function matchCreditPixTransfers(windowDays = 2): { marked: number } {
       if (o.accountId !== f.accountId) return false;
       if (Math.abs(o.amount - f.amount) > 0.001) return false;
       return Math.abs(Date.parse(o.date) - fundTime) / 86_400_000 <= windowDays;
+    });
+    if (!hit) continue;
+    used.add(hit.id);
+    toMark.push(hit.id);
+  }
+
+  const update = db.prepare("UPDATE transactions SET ignored = 1, ignored_source = 'auto' WHERE id = ?");
+  const run = db.transaction(() => {
+    for (const id of toMark) update.run(id);
+  });
+  run();
+
+  return { marked: toMark.length };
+}
+
+/**
+ * Como o cartão registra a fatura que você pagou: "PAGAMENTO DEBITO
+ * AUTOMATICO" (Itaú), "PAGAMENTO 012345678" (Sicredi), "Pagamento recebido"
+ * (Mercado Pago). Só vale dentro de conta de cartão: numa conta corrente,
+ * "PAGAMENTO PIX ..." é dinheiro saindo para alguém.
+ */
+const CARD_PAYMENT = /^(PAGAMENTO|PAGTO)\b/;
+
+/**
+ * Tira dos totais as duas pontas de uma fatura paga com conta do app.
+ *
+ * Ponta do cartão: o crédito "PAGAMENTO ..." entrava como receita, e era só
+ * fatura quitada. Nunca é receita, por isso sai mesmo sem par.
+ *
+ * Ponta da conta: o débito da fatura ("DEB.CTA.FATURA", "Débito automático
+ * Fatura...", Pix para o emissor) contava como despesa por cima das compras
+ * do cartão, que já entraram uma a uma. `matchBillPayments` só pega quando o
+ * valor fecha com o total calculado da fatura; aqui o par é o próprio crédito
+ * no cartão: mesmo valor ao centavo, até `windowDays` de distância, uma vez só.
+ *
+ * Fatura de cartão que não está no app (o débito não acha crédito nenhum)
+ * continua despesa: é o único registro daquele gasto.
+ */
+export function matchCardPayments(windowDays = 3): { marked: number } {
+  const cardSide = (
+    db
+      .prepare(`
+        SELECT t.id, t.amount, t.effective_date AS date, t.description
+          FROM transactions t
+          JOIN accounts a ON a.id = t.account_id
+         WHERE a.kind = 'credit' AND t.type = 'income' AND t.ignored_source <> 'manual'
+         ORDER BY t.effective_date
+      `)
+      .all() as { id: number; amount: number; date: string; description: string }[]
+  ).filter((c) => CARD_PAYMENT.test(normalize(c.description)));
+
+  if (cardSide.length === 0) return { marked: 0 };
+
+  const bankSide = db
+    .prepare(`
+      SELECT t.id, t.amount, t.effective_date AS date
+        FROM transactions t
+        JOIN accounts a ON a.id = t.account_id
+       WHERE a.kind = 'bank' AND t.type = 'expense'
+         AND t.ignored = 0 AND t.ignored_source <> 'manual'
+       ORDER BY t.effective_date
+    `)
+    .all() as { id: number; amount: number; date: string }[];
+
+  const used = new Set<number>();
+  const toMark: number[] = [];
+
+  for (const card of cardSide) {
+    toMark.push(card.id);
+    const cardTime = Date.parse(card.date);
+    const hit = bankSide.find((b) => {
+      if (used.has(b.id)) return false;
+      if (Math.abs(b.amount - card.amount) > 0.001) return false;
+      return Math.abs(Date.parse(b.date) - cardTime) / 86_400_000 <= windowDays;
     });
     if (!hit) continue;
     used.add(hit.id);

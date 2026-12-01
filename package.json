@@ -26,7 +26,7 @@
     "desktop:montar": "node electron/build.mjs",
     "desktop:testar": "node electron/build.mjs && electron-builder --win dir",
     "desktop:instalador": "node electron/build.mjs && electron-builder --win nsis",
-    "test": "tsx scripts/teste-rotas.mts && tsx scripts/teste-parcelas.mts && tsx scripts/teste-saque.mts && node scripts/teste-perfil.mjs",
+    "test": "tsx scripts/teste-rotas.mts && tsx scripts/teste-parcelas.mts && tsx scripts/teste-saque.mts && tsx scripts/teste-interno.mts && node scripts/teste-perfil.mjs",
     "demo": "tsx scripts/demo.mts && cross-env DB_PATH=./data/demo.db npm run dev",
     "prints": "node scripts/prints.mjs"
   },
